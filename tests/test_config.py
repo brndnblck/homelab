@@ -20,6 +20,61 @@ def load_script(name: str) -> ModuleType:
 
 
 class ProvisioningTests(unittest.TestCase):
+    def test_ssh_pq_policy_preserves_password_authentication(self) -> None:
+        import yaml
+
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            render(directory, values(dummy=True))
+            validate(directory)
+            document = yaml.safe_load((directory / "merged.yaml").read_text())
+            files = {entry["path"]: entry for entry in document["storage"]["files"]}
+            target = "/etc/ssh/sshd_config.d/35-post-quantum.conf"
+            policy = files[target]
+            self.assertLess(Path(target).name, "40-redhat-crypto-policies.conf")
+            self.assertEqual(policy["mode"], 0o644)
+            self.assertEqual(policy["user"], {"name": "root"})
+            self.assertEqual(policy["group"], {"name": "root"})
+            self.assertEqual(
+                (directory / policy["contents"]["local"]).read_text().strip(),
+                "KexAlgorithms mlkem768x25519-sha256",
+            )
+            authentication = files["/etc/ssh/sshd_config.d/30-enable-passwords.conf"]
+            self.assertEqual(
+                authentication["contents"]["inline"].strip(), "PasswordAuthentication yes"
+            )
+
+    def test_https_pq_policy_is_provisioned_and_mounted_read_only(self) -> None:
+        import yaml
+
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            render(directory, values(dummy=True))
+            validate(directory)
+            document = yaml.safe_load((directory / "merged.yaml").read_text())
+            files = {entry["path"]: entry for entry in document["storage"]["files"]}
+            target = "/etc/homelab/nginx-pq-http.conf"
+            policy = files[target]
+            self.assertEqual(policy["mode"], 0o644)
+            self.assertEqual(policy["user"], {"name": "root"})
+            self.assertEqual(policy["group"], {"name": "root"})
+            text = (directory / policy["contents"]["local"]).read_text()
+            self.assertIn("ssl_conf_command MinProtocol TLSv1.3;", text)
+            self.assertIn("ssl_conf_command MaxProtocol TLSv1.3;", text)
+            self.assertIn("ssl_conf_command Groups X25519MLKEM768;", text)
+            self.assertIn("ssl_conf_command Options -AllowNoDHEKEX,-PreferNoDHEKEX;", text)
+            self.assertIn("ssl_early_data off;", text)
+            unit = (directory / "services/container-nginx.service").read_text()
+            self.assertIn(f"ExecStartPre=/usr/bin/test -s {target}", unit)
+            self.assertIn(f"-v {target}:{target}:ro,Z", unit)
+            self.assertIn("ExecStartPre=/usr/bin/mkdir -p /var/services/nginx/nginx/custom", unit)
+            self.assertIn(
+                f"ExecStartPre=/usr/bin/ln -sfn {target} "
+                "/var/services/nginx/nginx/custom/http_top.conf",
+                unit,
+            )
+            self.assertRegex(unit, r"nginx-proxy-manager:2\.16\.0@sha256:[0-9a-f]{64}")
+
     def test_real_inputs_and_missing_restore_source(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

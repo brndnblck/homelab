@@ -44,6 +44,14 @@ storage:
       mode: 0644
       contents:
         local: config/services
+    - path: /etc/homelab/nginx-pq-http.conf
+      mode: 0644
+      user:
+        name: root
+      group:
+        name: root
+      contents:
+        local: security/nginx-pq-http.conf
     - path: /etc/systemd/journald.conf.d/storage.conf
       mode: 0644
       contents:
@@ -82,6 +90,14 @@ storage:
         name: root
       group:
         name: root
+    - path: /etc/ssh/sshd_config.d/35-post-quantum.conf
+      mode: 0644
+      user:
+        name: root
+      group:
+        name: root
+      contents:
+        local: security/sshd-pq-kex.conf
     - path: /etc/smb/credentials
       mode: 0600
       overwrite: true
