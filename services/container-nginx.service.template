@@ -7,6 +7,9 @@ StartLimitIntervalSec=300s
 
 [Service]
 Delegate=yes
+ExecStartPre=/usr/bin/test -s /etc/homelab/nginx-pq-http.conf
+ExecStartPre=/usr/bin/mkdir -p /var/services/nginx/nginx/custom
+ExecStartPre=/usr/bin/ln -sfn /etc/homelab/nginx-pq-http.conf /var/services/nginx/nginx/custom/http_top.conf
 ExecStop=/usr/bin/podman stop --ignore --time 25 %n
 TimeoutStopSec=30
 TimeoutStartSec=120
@@ -25,7 +28,8 @@ ExecStart=/usr/bin/podman run --pull=missing --replace --rm --name %n --cgroups=
   -p 80:80 -p 81:81 -p 443:443 \
   -v /var/services/nginx:/data:z \
   -v /var/services/nginx/letsencrypt:/etc/letsencrypt:z \
-  docker.io/jc21/nginx-proxy-manager:latest
+  -v /etc/homelab/nginx-pq-http.conf:/etc/homelab/nginx-pq-http.conf:ro,Z \
+  docker.io/jc21/nginx-proxy-manager:2.16.0@sha256:57d85bffc776c01909c7b24e127a69a72b7d8c75d387e6cb26c762978fc43e4c
 
 [Install]
 WantedBy=multi-user.target

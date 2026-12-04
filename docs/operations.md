@@ -1,5 +1,7 @@
 # Storage, services, and backups
 
+For strict SSH and HTTPS key exchange, see [Post-quantum access](post-quantum.md).
+
 ## Managed settings
 
 `config/storage.env` is provisioned to `/etc/homelab/storage.env` (root-only).
